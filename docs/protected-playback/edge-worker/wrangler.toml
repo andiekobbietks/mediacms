@@ -1,0 +1,24 @@
+name = "mediacms-edge-drm"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+AUDIENCE = "mediacms-archive"
+JWT_SECRET = "change-me-in-production"
+API_KEY = "demo-api-key-change-me"
+MANAGED_MODE = "0" # set to "1" to require X-Netbird-User / trusted identity header
+DEMO_KEY_HEX = "00112233445566778899aabbccddeeff" # 16-byte AES-128 demo key; replace per-video in production
+
+# Bindings (create real resources before deploy)
+[[d1_databases]]
+binding = "DB"
+database_name = "mediacms_drm"
+database_id = "replace-with-d1-id"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "replace-with-kv-id"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "mediacms-media"

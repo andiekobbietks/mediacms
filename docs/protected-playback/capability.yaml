@@ -1,0 +1,92 @@
+capability: watch-session-proctor
+version: 0.1.0
+description: >
+  BBB-style pre-session camera setup followed by token-gated,
+  webcam-guarded playback. Pause-and-ask only; never proof.
+  All camera and microphone processing is on-device.
+
+runtime:
+  server: token_server.py (Python stdlib only)
+  player: single-page HTML/JS served at /play/<video_id>
+  models_cdn:
+    - tensorflow.js 4.20.0 + coco-ssd 2.2.3 (phone/person detection)
+    - mediapipe tasks-vision 0.10.14 FaceLandmarker (lip movement)
+
+entrypoints:
+  mint_token:
+    method: POST
+    path: /api/token
+    auth: X-API-Key header
+    body: { video_id, ttl_seconds, origin_host }
+    returns: { token, expires_in, video_id }
+  play:
+    method: GET
+    path: "/play/<video_id>?token=<jwt>"
+    notes: Opens BBB-style webcam setup modal before first playback.
+  media:
+    method: GET
+    path: "/media/<video_id>?token=<jwt>"
+    notes: Token, expiry, audience, video and origin checked every request.
+  events:
+    method: POST
+    path: /api/events
+    auth: valid playback token in JSON body
+    appends_to: watch_sessions.jsonl
+
+token:
+  format: JWT HS256 (header.payload.signature, base64url)
+  claims: [sub, aud, iat, exp, jti, org, nb_user?]
+  audience: mediacms-archive
+  managed_mode:
+    env: MANAGED_MODE=1
+    requires_header: X-Netbird-User (injected by trusted reverse proxy)
+    effect: mint denied without identity; token/events carry nb_user
+
+presession:  # BigBlueButton video-preview flow, clean-room reimplementation
+  states: [finding, found, denied, busy, not_found, unsupported]
+  steps:
+    - permissions.query(camera) pre-check
+    - enumerateDevices -> camera dropdown
+    - profile dropdown (low/medium/high constraints)
+    - live preview + brightness slider
+    - Start guard reuses preview stream (one prompt)
+    - Continue without camera escape hatch
+    - device/profile remembered in localStorage
+
+session_guard:
+  signals:
+    phone: "COCO-SSD cell phone >= 0.55 for ~2s -> pause and ask"
+    face: "person count != 1 (no face / extra face) -> pause and ask"
+    talking: "mic RMS loud >= 1.2s AND mouth movement -> pause and ask"
+    blur_hidden: "tab hidden or window blur -> pause + blur+greyscale cover"
+  watermark:
+    text: "nb_user (if present) + token jti"
+    behavior: "moving overlay above video; stronger opacity on pause/guard; visible in fullscreen wrapper"
+  policy:
+    action: pause_and_ask
+    resume: viewer tap, 15s cooldown
+    capture_note: "blur degrades paused frames; it does not stop a recorder process"
+    never: hard block, accusation language, upload of frames
+
+events:
+  - presession_opened
+  - presession_cancelled
+  - guard_skipped
+  - watch_session_started
+  - violation_phone
+  - violation_face
+  - violation_talking
+  - guard_resumed_by_user
+
+limits:
+  - "Cannot detect OBS or other native recorders (outside browser sandbox)"
+  - "Cannot detect a phone filming the screen; webcam-AI pause is probabilistic"
+  - "Cannot detect a phone recording its own screen in a PWA"
+  - "Phone-shape detection has high false positives (books, remotes, cards)"
+  - "Not DRM: valid-session viewers can still screen-record; see DESIGN.md layer 4"
+
+mediacms_wiring:
+  - "Mint tokens server-side from your MediaCMS app with the API key"
+  - "Embed /play URL (iframe) or link viewers to the hosted player page"
+  - "Set MediaCMS restricted items to private/unlisted workflow"
+  - "Put nginx auth_request verifier in front of /hls/ for segment checks"
