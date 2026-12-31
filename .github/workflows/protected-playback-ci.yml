@@ -1,0 +1,46 @@
+name: protected-playback-ci
+
+on:
+  push:
+    paths:
+      - "docs/protected-playback/**"
+      - ".github/workflows/protected-playback-ci.yml"
+  pull_request:
+    paths:
+      - "docs/protected-playback/**"
+      - ".github/workflows/protected-playback-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs/protected-playback
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Token tests
+        run: python test_tokens.py
+
+      - name: Watch-session tests
+        run: python test_watch_session.py
+
+      - name: Managed-mode tests
+        run: python test_managed.py
+
+      - name: Render check
+        run: python check_render.py
+
+      - name: Worker syntax check
+        run: node --check edge-worker/src/worker.js
