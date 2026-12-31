@@ -1,0 +1,4 @@
+# Pyrefly (Meta) type checking config for this prototype.
+# https://pyrefly.org/en/docs/installation/
+project-includes = ["*.py"]
+python-version = "3.12"

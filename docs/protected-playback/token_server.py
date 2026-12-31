@@ -39,14 +39,14 @@ def b64url_decode(s: str) -> bytes:
 
 
 def make_token(video_id: str, ttl_seconds: int = 600, origin_host: str = "",
-               now: int = None, nb_user: str = "") -> str:
+               now: int | None = None, nb_user: str = "") -> str:
     now = int(time.time()) if now is None else now
     header = {"alg": "HS256", "typ": "JWT"}
     payload = {
         "sub": video_id,
         "aud": AUDIENCE,
         "iat": now,
-        "exp": now + int(ttl_seconds),
+        "exp": now + ttl_seconds,
         "jti": secrets.token_hex(8),
         "org": origin_host,
     }
@@ -57,7 +57,7 @@ def make_token(video_id: str, ttl_seconds: int = 600, origin_host: str = "",
     return f"{signing}.{b64url(sig)}"
 
 
-def verify_token(token: str, video_id: str, origin_host: str, now: int = None):
+def verify_token(token: str, video_id: str, origin_host: str, now: int | None = None):
     """Return (ok, reason). Checks signature, expiry, audience, subject, origin."""
     now = int(time.time()) if now is None else now
     try:
@@ -537,7 +537,7 @@ player.addEventListener('play', function() {
 
 
 class Handler(BaseHTTPRequestHandler):
-    def log_message(self, fmt, *args):
+    def log_message(self, format, *args):
         pass
 
     def send_json(self, code, obj):

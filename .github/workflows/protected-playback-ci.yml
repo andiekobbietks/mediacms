@@ -44,3 +44,6 @@ jobs:
 
       - name: Worker syntax check
         run: node --check edge-worker/src/worker.js
+
+      - name: Pyrefly type check
+        run: pipx run pyrefly check .

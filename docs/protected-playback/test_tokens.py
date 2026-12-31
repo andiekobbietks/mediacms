@@ -66,7 +66,9 @@ def main():
 
         # 4. Media bytes served with valid token.
         code, body = call("GET", f"/media/{VIDEO}?token={token}", ORIGIN)
-        expected = os.path.getsize(ts.safe_media_path(VIDEO))
+        media_path = ts.safe_media_path(VIDEO)
+        assert media_path is not None
+        expected = os.path.getsize(media_path)
         check("media with valid token (200, full bytes)",
               code == 200 and len(body) == expected, f"{len(body)}/{expected}")
 
